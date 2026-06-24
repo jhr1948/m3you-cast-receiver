@@ -13,6 +13,15 @@
     .title { font-size: 68px; line-height: 1.05; font-weight: 750; margin-bottom: 24px; overflow-wrap: anywhere; }
     .subtitle { font-size: 42px; line-height: 1.2; opacity: .82; overflow-wrap: anywhere; }
     .badge { position: fixed; left: 42px; bottom: 34px; font-size: 22px; opacity: .45; letter-spacing: .08em; text-transform: uppercase; }
+    cast-media-player {
+      position: fixed;
+      left: -1px;
+      top: -1px;
+      width: 1px;
+      height: 1px;
+      opacity: 0.01;
+      pointer-events: none;
+    }
   </style>
 </head>
 <body>
@@ -25,6 +34,7 @@
     </div>
   </div>
   <div class="badge">M3You Cast</div>
+  <cast-media-player></cast-media-player>
   <script>
     const context = cast.framework.CastReceiverContext.getInstance();
     const playerManager = context.getPlayerManager();
@@ -62,6 +72,12 @@
     playerManager.setMessageInterceptor(
       cast.framework.messages.MessageType.LOAD,
       request => {
+        console.log('M3You receiver LOAD', JSON.stringify(request));
+        if (request && request.media) {
+          request.media.streamType = request.media.streamType || cast.framework.messages.StreamType.LIVE;
+          request.media.contentType = request.media.contentType || 'audio/wav';
+        }
+
         const metadata = request.media && request.media.metadata;
         if (metadata) {
           setText('channel', metadata.artist || metadata.subtitle, 'M3You');
@@ -74,7 +90,20 @@
       }
     );
 
-    context.start();
+    playerManager.addEventListener(cast.framework.events.EventType.ERROR, event => {
+      console.log('M3You receiver ERROR', JSON.stringify(event));
+      setText('subtitle', 'Receiver audio error - check relay URL', 'Receiver audio error');
+    });
+
+    playerManager.addEventListener(cast.framework.events.EventType.PLAYER_LOAD_COMPLETE, event => {
+      console.log('M3You receiver LOAD_COMPLETE', JSON.stringify(event));
+    });
+
+    context.start({
+      supportedCommands:
+        cast.framework.messages.Command.PLAY_PAUSE |
+        cast.framework.messages.Command.STOP
+    });
   </script>
 </body>
 </html>
